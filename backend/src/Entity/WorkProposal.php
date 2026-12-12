@@ -44,6 +44,21 @@ class WorkProposal
 	#[ORM\Column(type: 'datetime_immutable')]
 	private ?\DateTimeImmutable $createdAt = null;
 
+	#[ORM\Column(type: 'json')]
+	private array $sourceMessageIds = [];
+
+	public function getSourceMessageIds(): array
+	{
+		return $this->sourceMessageIds;
+	}
+
+	public function setSourceMessageIds(array $sourceMessageIds): static
+	{
+		$this->sourceMessageIds = $sourceMessageIds;
+
+		return $this;
+	}
+
 	public function getId(): ?int
 	{
 		return $this->id;

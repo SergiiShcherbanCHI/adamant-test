@@ -11,33 +11,24 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class ChatMessageRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
-        parent::__construct($registry, ChatMessage::class);
-    }
+	public function __construct(ManagerRegistry $registry)
+	{
+		parent::__construct($registry, ChatMessage::class);
+	}
 
-//    /**
-//     * @return ChatMessage[] Returns an array of ChatMessage objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('c')
-//            ->andWhere('c.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('c.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?ChatMessage
-//    {
-//        return $this->createQueryBuilder('c')
-//            ->andWhere('c.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+	/**
+	 * @return ChatMessage[]
+	 */
+	public function findForEstimate(int $estimateId): array
+	{
+		return $this->createQueryBuilder('message')
+			->leftJoin('message.teamMember', 'teamMember')
+			->addSelect('teamMember')
+			->andWhere('IDENTITY(message.estimate) = :estimateId')
+			->setParameter('estimateId', $estimateId)
+			->orderBy('message.sentAt', 'ASC')
+			->addOrderBy('message.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
 }
