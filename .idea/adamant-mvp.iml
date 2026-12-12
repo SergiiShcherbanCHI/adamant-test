@@ -38,6 +38,8 @@
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/finder" />
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/flex" />
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/framework-bundle" />
+      <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/http-client" />
+      <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/http-client-contracts" />
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/http-foundation" />
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/http-kernel" />
       <excludeFolder url="file://$MODULE_DIR$/backend/vendor/symfony/maker-bundle" />

@@ -7,6 +7,7 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./backend:/var/www/html
+      - ./dani:/var/www/dani
     environment:
       APP_ENV: dev
     depends_on:
