@@ -23,7 +23,7 @@ readonly class WorkExtractionService
 {
 	public function __construct(
 		private EntityManagerInterface $entityManager,
-		private AiClient               $aiClient,
+		private AiClientService        $aiClient,
 		private ChatMessageRepository  $chatMessageRepository,
 		private EstimateLineRepository $estimateLineRepository,
 	) {

@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Service;
+
+use App\Entity\Act;
+use App\Entity\ActLine;
+use App\Entity\Estimate;
+use App\Entity\EstimateLine;
+use DateTimeImmutable;
+use Doctrine\ORM\EntityManagerInterface;
+use InvalidArgumentException;
+
+readonly class ActService
+{
+	public function __construct(
+		private EntityManagerInterface $entityManager,
+		private WorkAvailabilityService $availabilityService,
+	) {
+	}
+
+	public function create(int $estimateId, array $items): Act
+	{
+		$estimate = $this->entityManager
+			->getRepository(Estimate::class)
+			->find($estimateId);
+
+		if (!$estimate) {
+			throw new InvalidArgumentException('Estimate not found.');
+		}
+
+		if (!$items) {
+			throw new InvalidArgumentException('Act must contain at least one line.');
+		}
+
+		$availability = $this->availabilityService
+			->getForEstimate($estimateId);
+
+		$availableByLine = [];
+
+		foreach ($availability as $item) {
+			$availableByLine[$item['estimate_line_id']] = $item['available_qty'];
+		}
+
+		$act = new Act();
+		$act
+			->setEstimate($estimate)
+			->setNumber($this->getNextNumber())
+			->setStatus('draft')
+			->setPeriodFrom(new DateTimeImmutable('today'))
+			->setPeriodTo(new DateTimeImmutable('today'))
+			->setCreatedAt(new DateTimeImmutable())
+			->setVatRate($estimate->getVatRate() ?? '0.0000');
+
+		$subtotalCents = 0;
+		$processedLineIds = [];
+
+		foreach ($items as $item) {
+			$lineId = (int) ($item['estimate_line_id'] ?? 0);
+
+			if (isset($processedLineIds[$lineId])) {
+				throw new InvalidArgumentException(
+					sprintf('Duplicate estimate line %d in act.', $lineId)
+				);
+			}
+
+			$processedLineIds[$lineId] = true;
+
+			$qty = $item['qty'] ?? null;
+
+			if (!is_string($qty) && !is_int($qty)) {
+				throw new InvalidArgumentException('Invalid quantity.');
+			}
+
+			$qty = (string) $qty;
+
+			if (!preg_match('/^\d+(\.\d{1,3})?$/', $qty)) {
+				throw new InvalidArgumentException('Invalid quantity.');
+			}
+
+			$qtyMilli = $this->toScaledInteger($qty, 3);
+
+			if ($qtyMilli <= 0) {
+				throw new InvalidArgumentException('Invalid quantity.');
+			}
+
+			$qty = $this->formatScaledInteger($qtyMilli, 3);
+
+			if (!isset($availableByLine[$lineId])) {
+				throw new InvalidArgumentException(
+					sprintf('Estimate line %d not found.', $lineId)
+				);
+			}
+
+			if (
+				$qtyMilli
+				> $this->toScaledInteger($availableByLine[$lineId], 3)
+			) {
+				throw new InvalidArgumentException(
+					sprintf(
+						'Requested quantity exceeds available quantity for line %d.',
+						$lineId
+					)
+				);
+			}
+
+			$estimateLine = $this->entityManager
+				->getRepository(EstimateLine::class)
+				->find($lineId);
+
+			if (
+				!$estimateLine
+				|| $estimateLine->getEstimate()?->getId() !== $estimateId
+			) {
+				throw new InvalidArgumentException('Invalid estimate line.');
+			}
+
+			$unitPrice = $estimateLine->getUnitPrice();
+			$priceCents = $this->toScaledInteger($unitPrice, 2);
+
+			// Quantity is in thousandths, price is in cents.
+			// Round the result to the nearest cent.
+			$lineTotalCents = $this->roundDivision(
+				$qtyMilli * $priceCents,
+				1000
+			);
+
+			$line = new ActLine();
+			$line
+				->setEstimateLine($estimateLine)
+				->setQty($qty)
+				->setUnitPrice($unitPrice)
+				->setLineTotal($this->formatScaledInteger($lineTotalCents, 2))
+				->setDescription($estimateLine->getDescription())
+				->setUnit($estimateLine->getUnit());
+
+			$act->addLine($line);
+
+			$subtotalCents += $lineTotalCents;
+		}
+
+		$vatRate = $act->getVatRate() ?? '0.0000';
+		$vatRateScaled = $this->toScaledInteger($vatRate, 4);
+
+		// VAT is calculated once on the act subtotal.
+		$vatCents = $this->roundDivision(
+			$subtotalCents * $vatRateScaled,
+			10000
+		);
+
+		$totalCents = $subtotalCents + $vatCents;
+
+		$act
+			->setSubtotal($this->formatScaledInteger($subtotalCents, 2))
+			->setVatAmount($this->formatScaledInteger($vatCents, 2))
+			->setTotal($this->formatScaledInteger($totalCents, 2));
+
+		$this->entityManager->persist($act);
+		$this->entityManager->flush();
+
+		return $act;
+	}
+
+	private function getNextNumber(): int
+	{
+		$lastNumber = $this->entityManager
+			->getRepository(Act::class)
+			->createQueryBuilder('act')
+			->select('MAX(act.number)')
+			->getQuery()
+			->getSingleScalarResult();
+
+		return ((int) $lastNumber) + 1;
+	}
+
+	private function toScaledInteger(string $value, int $scale): int
+	{
+		if (!preg_match('/^\d+(\.\d{1,' . $scale . '})?$/', $value)) {
+			throw new InvalidArgumentException('Invalid decimal value.');
+		}
+
+		[$integer, $decimal] = array_pad(
+			explode('.', $value, 2),
+			2,
+			''
+		);
+
+		$factor = 10 ** $scale;
+
+		return ((int) $integer * $factor)
+			+ (int) str_pad($decimal, $scale, '0');
+	}
+
+	private function formatScaledInteger(int $value, int $scale): string
+	{
+		$factor = 10 ** $scale;
+
+		$integer = intdiv($value, $factor);
+		$decimal = $value % $factor;
+
+		return $integer . '.' . str_pad(
+				(string) $decimal,
+				$scale,
+				'0',
+				STR_PAD_LEFT
+			);
+	}
+
+	private function roundDivision(int $numerator, int $denominator): int
+	{
+		$result = intdiv($numerator, $denominator);
+		$remainder = $numerator % $denominator;
+
+		if ($remainder * 2 >= $denominator) {
+			++$result;
+		}
+
+		return $result;
+	}
+}

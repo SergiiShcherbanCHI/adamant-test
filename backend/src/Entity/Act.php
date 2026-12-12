@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\ActRepository;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -28,10 +29,10 @@ class Act
 	private string $status = 'draft';
 
 	#[ORM\Column(type: 'date_immutable')]
-	private ?\DateTimeImmutable $periodFrom = null;
+	private ?DateTimeImmutable $periodFrom = null;
 
 	#[ORM\Column(type: 'date_immutable')]
-	private ?\DateTimeImmutable $periodTo = null;
+	private ?DateTimeImmutable $periodTo = null;
 
 	#[ORM\Column(type: 'decimal', precision: 14, scale: 2)]
 	private string $subtotal = '0.00';
@@ -46,16 +47,16 @@ class Act
 	private string $total = '0.00';
 
 	#[ORM\Column(type: 'datetime_immutable')]
-	private ?\DateTimeImmutable $createdAt = null;
+	private ?DateTimeImmutable $createdAt = null;
 
 	#[ORM\Column(type: 'datetime_immutable', nullable: true)]
-	private ?\DateTimeImmutable $sentAt = null;
+	private ?DateTimeImmutable $sentAt = null;
 
 	#[ORM\Column(type: 'datetime_immutable', nullable: true)]
-	private ?\DateTimeImmutable $approvedAt = null;
+	private ?DateTimeImmutable $approvedAt = null;
 
 	#[ORM\Column(type: 'datetime_immutable', nullable: true)]
-	private ?\DateTimeImmutable $cancelledAt = null;
+	private ?DateTimeImmutable $cancelledAt = null;
 
 	#[ORM\OneToMany(
 		targetEntity: ActLine::class,
@@ -126,23 +127,23 @@ class Act
 		return $this;
 	}
 
-	public function getPeriodFrom(): ?\DateTimeImmutable
+	public function getPeriodFrom(): ?DateTimeImmutable
 	{
 		return $this->periodFrom;
 	}
 
-	public function setPeriodFrom(\DateTimeImmutable $periodFrom): static
+	public function setPeriodFrom(DateTimeImmutable $periodFrom): static
 	{
 		$this->periodFrom = $periodFrom;
 		return $this;
 	}
 
-	public function getPeriodTo(): ?\DateTimeImmutable
+	public function getPeriodTo(): ?DateTimeImmutable
 	{
 		return $this->periodTo;
 	}
 
-	public function setPeriodTo(\DateTimeImmutable $periodTo): static
+	public function setPeriodTo(DateTimeImmutable $periodTo): static
 	{
 		$this->periodTo = $periodTo;
 		return $this;
@@ -192,45 +193,45 @@ class Act
 		return $this;
 	}
 
-	public function getCreatedAt(): ?\DateTimeImmutable
+	public function getCreatedAt(): ?DateTimeImmutable
 	{
 		return $this->createdAt;
 	}
 
-	public function setCreatedAt(\DateTimeImmutable $createdAt): static
+	public function setCreatedAt(DateTimeImmutable $createdAt): static
 	{
 		$this->createdAt = $createdAt;
 		return $this;
 	}
 
-	public function getSentAt(): ?\DateTimeImmutable
+	public function getSentAt(): ?DateTimeImmutable
 	{
 		return $this->sentAt;
 	}
 
-	public function setSentAt(?\DateTimeImmutable $sentAt): static
+	public function setSentAt(?DateTimeImmutable $sentAt): static
 	{
 		$this->sentAt = $sentAt;
 		return $this;
 	}
 
-	public function getApprovedAt(): ?\DateTimeImmutable
+	public function getApprovedAt(): ?DateTimeImmutable
 	{
 		return $this->approvedAt;
 	}
 
-	public function setApprovedAt(?\DateTimeImmutable $approvedAt): static
+	public function setApprovedAt(?DateTimeImmutable $approvedAt): static
 	{
 		$this->approvedAt = $approvedAt;
 		return $this;
 	}
 
-	public function getCancelledAt(): ?\DateTimeImmutable
+	public function getCancelledAt(): ?DateTimeImmutable
 	{
 		return $this->cancelledAt;
 	}
 
-	public function setCancelledAt(?\DateTimeImmutable $cancelledAt): static
+	public function setCancelledAt(?DateTimeImmutable $cancelledAt): static
 	{
 		$this->cancelledAt = $cancelledAt;
 		return $this;

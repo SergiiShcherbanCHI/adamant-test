@@ -10,7 +10,7 @@ use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-class AiClient
+class AiClientService
 {
 	private const string API_URL =
 		'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent';

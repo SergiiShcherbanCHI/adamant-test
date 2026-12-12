@@ -2,7 +2,7 @@
 
 namespace App\Command;
 
-use App\Service\AiClient;
+use App\Service\AiClientService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -16,7 +16,7 @@ use Throwable;
 class TestAiCommand extends Command
 {
 	public function __construct(
-		private readonly AiClient $aiClient,
+		private readonly AiClientService $aiClient,
 	) {
 		parent::__construct();
 	}

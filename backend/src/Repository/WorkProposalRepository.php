@@ -16,28 +16,24 @@ class WorkProposalRepository extends ServiceEntityRepository
         parent::__construct($registry, WorkProposal::class);
     }
 
-//    /**
-//     * @return WorkProposal[] Returns an array of WorkProposal objects
-//     */
-//    public function findByExampleField($value): array
-//    {
-//        return $this->createQueryBuilder('w')
-//            ->andWhere('w.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->orderBy('w.id', 'ASC')
-//            ->setMaxResults(10)
-//            ->getQuery()
-//            ->getResult()
-//        ;
-//    }
-
-//    public function findOneBySomeField($value): ?WorkProposal
-//    {
-//        return $this->createQueryBuilder('w')
-//            ->andWhere('w.exampleField = :val')
-//            ->setParameter('val', $value)
-//            ->getQuery()
-//            ->getOneOrNullResult()
-//        ;
-//    }
+	/**
+	 * @return WorkProposal[]
+	 */
+	public function findForEstimate(int $estimateId): array
+	{
+		return $this->createQueryBuilder('proposal')
+			->leftJoin('proposal.estimateLine', 'estimateLine')
+			->addSelect('estimateLine')
+			->leftJoin('proposal.chatMessage', 'chatMessage')
+			->addSelect('chatMessage')
+			->andWhere('IDENTITY(proposal.extractionRun) IN (
+                SELECT run.id
+                FROM App\Entity\ExtractionRun run
+                WHERE IDENTITY(run.estimate) = :estimateId
+            )')
+			->setParameter('estimateId', $estimateId)
+			->orderBy('proposal.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
 }

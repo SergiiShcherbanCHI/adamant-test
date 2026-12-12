@@ -19,7 +19,7 @@ services:
     App\:
         resource: '../src/'
 
-    App\Service\AiClient:
+    App\Service\AiClientService:
         arguments:
             $apiKey: '%env(GEMINI_API_KEY)%'
             $model: '%env(GEMINI_MODEL)%'
