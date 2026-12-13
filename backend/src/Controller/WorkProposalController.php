@@ -37,6 +37,7 @@ class WorkProposalController extends AbstractController
 		foreach ($proposals as $proposal) {
 			$estimateLine = $proposal->getEstimateLine();
 			$chatMessage = $proposal->getChatMessage();
+			$teamMember = $chatMessage?->getTeamMember();
 
 			$data[] = [
 				'id' => $proposal->getId(),
@@ -54,9 +55,8 @@ class WorkProposalController extends AbstractController
 				'chat_message' => $chatMessage ? [
 					'external_id' => $chatMessage->getExternalId(),
 					'content' => $chatMessage->getContent(),
-					'sent_at' => $chatMessage->getSentAt()?->format(
-						DATE_ATOM
-					),
+					'sender_name' => $teamMember?->getName(),
+					'sent_at' => $chatMessage->getSentAt()?->format(DATE_ATOM),
 				] : null,
 				'extraction_run_id' => $proposal->getExtractionRun()?->getId(),
 			];
