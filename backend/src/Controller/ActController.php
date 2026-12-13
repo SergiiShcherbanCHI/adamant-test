@@ -2,8 +2,11 @@
 
 namespace App\Controller;
 
+use App\Entity\Estimate;
+use App\Repository\ActRepository;
 use App\Service\ActService;
 use App\Service\ActStatusService;
+use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -12,6 +15,124 @@ use Symfony\Component\Routing\Attribute\Route;
 
 class ActController extends AbstractController
 {
+	#[Route(
+		'/api/estimates/{estimateId}/acts',
+		name: 'api_estimate_acts_index',
+		methods: ['GET']
+	)]
+	public function index(
+		int $estimateId,
+		ActRepository $actRepository,
+		EntityManagerInterface $entityManager,
+	): JsonResponse {
+		$estimate = $entityManager
+			->getRepository(Estimate::class)
+			->find($estimateId);
+
+		if (!$estimate) {
+			return $this->json([
+				'success' => false,
+				'message' => 'Estimate not found.',
+			], 404);
+		}
+
+		$acts = $actRepository->findForEstimate($estimateId);
+
+		$data = [];
+
+		foreach ($acts as $act) {
+			$lines = [];
+
+			foreach ($act->getLines() as $line) {
+				$lines[] = [
+					'id' => $line->getId(),
+					'estimate_line_id' => $line->getEstimateLine()->getId(),
+					'description' => $line->getDescription(),
+					'unit' => $line->getUnit(),
+					'qty' => $line->getQty(),
+					'unit_price' => $line->getUnitPrice(),
+					'line_total' => $line->getLineTotal(),
+				];
+			}
+
+			$data[] = [
+				'id' => $act->getId(),
+				'number' => $act->getNumber(),
+				'status' => $act->getStatus(),
+				'period_from' => $act->getPeriodFrom()->format('Y-m-d'),
+				'period_to' => $act->getPeriodTo()->format('Y-m-d'),
+				'subtotal' => $act->getSubtotal(),
+				'vat_rate' => $act->getVatRate(),
+				'vat_amount' => $act->getVatAmount(),
+				'total' => $act->getTotal(),
+				'created_at' => $act->getCreatedAt()?->format(DATE_ATOM),
+				'sent_at' => $act->getSentAt()?->format(DATE_ATOM),
+				'approved_at' => $act->getApprovedAt()?->format(DATE_ATOM),
+				'cancelled_at' => $act->getCancelledAt()?->format(DATE_ATOM),
+				'lines' => $lines,
+			];
+		}
+
+		return $this->json([
+			'success' => true,
+			'data' => $data,
+			'total' => count($data),
+		]);
+	}
+
+	#[Route(
+		'/api/acts/{id}',
+		name: 'api_acts_show',
+		methods: ['GET']
+	)]
+	public function show(
+		int $id,
+		ActRepository $actRepository,
+	): JsonResponse {
+		$act = $actRepository->findWithLines($id);
+
+		if (!$act) {
+			return $this->json([
+				'success' => false,
+				'message' => 'Act not found.',
+			], 404);
+		}
+
+		$lines = [];
+
+		foreach ($act->getLines() as $line) {
+			$lines[] = [
+				'id' => $line->getId(),
+				'estimate_line_id' => $line->getEstimateLine()->getId(),
+				'description' => $line->getDescription(),
+				'unit' => $line->getUnit(),
+				'qty' => $line->getQty(),
+				'unit_price' => $line->getUnitPrice(),
+				'line_total' => $line->getLineTotal(),
+			];
+		}
+
+		return $this->json([
+			'success' => true,
+			'data' => [
+				'id' => $act->getId(),
+				'number' => $act->getNumber(),
+				'status' => $act->getStatus(),
+				'period_from' => $act->getPeriodFrom()->format('Y-m-d'),
+				'period_to' => $act->getPeriodTo()->format('Y-m-d'),
+				'subtotal' => $act->getSubtotal(),
+				'vat_rate' => $act->getVatRate(),
+				'vat_amount' => $act->getVatAmount(),
+				'total' => $act->getTotal(),
+				'created_at' => $act->getCreatedAt()?->format(DATE_ATOM),
+				'sent_at' => $act->getSentAt()?->format(DATE_ATOM),
+				'approved_at' => $act->getApprovedAt()?->format(DATE_ATOM),
+				'cancelled_at' => $act->getCancelledAt()?->format(DATE_ATOM),
+				'lines' => $lines,
+			],
+		]);
+	}
+
 	#[Route(
 		'/api/estimates/{estimateId}/acts',
 		name: 'api_estimate_acts_create',

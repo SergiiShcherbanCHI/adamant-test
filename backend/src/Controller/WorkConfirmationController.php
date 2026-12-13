@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\WorkConfirmation;
 use App\Repository\WorkProposalRepository;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -68,23 +69,48 @@ class WorkConfirmationController extends AbstractController
 
 		$qty = $payload['qty'] ?? $proposal->getProposedQty();
 
-		if (
-			!is_string($qty) && !is_int($qty) && !is_float($qty)
-			|| !is_numeric((string) $qty)
-			|| (float) $qty <= 0
-		) {
+		if (!is_string($qty) && !is_int($qty)) {
 			return $this->json([
 				'success' => false,
 				'message' => 'Quantity must be a positive number.',
 			], 422);
 		}
 
+		$qty = (string) $qty;
+
+		if (!preg_match('/^\d+(\.\d{1,3})?$/', $qty)) {
+			return $this->json([
+				'success' => false,
+				'message' => 'Quantity must be a positive number with up to 3 decimal places.',
+			], 422);
+		}
+
+		[$integer, $decimal] = array_pad(
+			explode('.', $qty, 2),
+			2,
+			''
+		);
+
+		$qtyMilli = ((int) $integer * 1000)
+			+ (int) str_pad($decimal, 3, '0');
+
+		if ($qtyMilli <= 0) {
+			return $this->json([
+				'success' => false,
+				'message' => 'Quantity must be greater than zero.',
+			], 422);
+		}
+
+		$qty = intdiv($qtyMilli, 1000)
+			. '.'
+			. str_pad((string) ($qtyMilli % 1000), 3, '0', STR_PAD_LEFT);
+
 		$confirmation = new WorkConfirmation();
 		$confirmation
 			->setProposal($proposal)
 			->setEstimateLine($estimateLine)
-			->setQty(number_format((float) $qty, 3, '.', ''))
-			->setConfirmedAt(new \DateTimeImmutable());
+			->setQty($qty)
+			->setConfirmedAt(new DateTimeImmutable());
 
 		$proposal->setStatus('confirmed');
 
