@@ -602,6 +602,11 @@ tbody tr:last-child td {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 30%;
+}
+
+.project-form .btn-primary {
+  max-width: 30%;
 }
 
 .project-navigation {
