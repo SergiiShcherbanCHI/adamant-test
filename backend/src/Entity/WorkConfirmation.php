@@ -19,8 +19,14 @@ class WorkConfirmation
 	private ?WorkProposal $proposal = null;
 
 	#[ORM\ManyToOne(targetEntity: EstimateLine::class)]
-	#[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+	#[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
 	private ?EstimateLine $estimateLine = null;
+
+	#[ORM\Column(length: 255)]
+	private ?string $description = null;
+
+	#[ORM\Column(length: 32)]
+	private ?string $unit = null;
 
 	#[ORM\Column(type: 'decimal', precision: 12, scale: 3)]
 	private string $qty = '0.000';
@@ -49,9 +55,31 @@ class WorkConfirmation
 		return $this->estimateLine;
 	}
 
-	public function setEstimateLine(EstimateLine $estimateLine): static
+	public function setEstimateLine(?EstimateLine $estimateLine): static
 	{
 		$this->estimateLine = $estimateLine;
+		return $this;
+	}
+
+	public function getDescription(): ?string
+	{
+		return $this->description;
+	}
+
+	public function setDescription(string $description): static
+	{
+		$this->description = $description;
+		return $this;
+	}
+
+	public function getUnit(): ?string
+	{
+		return $this->unit;
+	}
+
+	public function setUnit(string $unit): static
+	{
+		$this->unit = $unit;
 		return $this;
 	}
 

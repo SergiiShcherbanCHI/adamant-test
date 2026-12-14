@@ -1,8 +1,16 @@
-
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
-import { createAct, getActs } from '../api/acts';
-import type { Act, ActStatus } from '../types/act';
+import {
+    createAct,
+    getActs,
+    getAvailableAdditionalWorks,
+    type CreateActAdditionalWork,
+} from '../api/acts';
+import type {
+    Act,
+    ActStatus,
+    AvailableAdditionalWork,
+} from '../types/act';
 import type { EstimateLine } from '../types/estimate';
 
 type ActTab = 'create' | 'existing';
@@ -25,15 +33,20 @@ function ActsPage({ projectId }: ActsPageProps) {
     const [actionError, setActionError] = useState<string | null>(null);
     const [processingId, setProcessingId] = useState<number | null>(null);
     const [creating, setCreating] = useState(false);
+    const [additionalWorks, setAdditionalWorks] = useState<AvailableAdditionalWork[]>([]);
+    const [selectedAdditionalWorkIds, setSelectedAdditionalWorkIds] = useState<number[]>([]);
+    const [additionalWorkPrices, setAdditionalWorkPrices] = useState<Record<number, string>>({});
 
     async function loadData() {
-        const [actsData, linesData] = await Promise.all([
+        const [actsData, linesData, additionalWorksData] = await Promise.all([
             getActs(projectId),
             apiGet<EstimateLine[]>(`/estimates/${projectId}/availability`),
+            getAvailableAdditionalWorks(projectId),
         ]);
 
         setActs(actsData);
         setLines(linesData);
+        setAdditionalWorks(additionalWorksData);
     }
 
     useEffect(() => {
@@ -50,7 +63,26 @@ function ActsPage({ projectId }: ActsPageProps) {
                 qty: quantities[line.estimate_line_id],
             }));
 
-        if (items.length === 0) {
+        const additionalWorks: CreateActAdditionalWork[] =
+            selectedAdditionalWorkIds.map((id) => ({
+                id,
+                unit_price: additionalWorkPrices[id] ?? '',
+            }));
+
+        const hasInvalidPrice = additionalWorks.some(
+            (work) =>
+                !/^\d{1,10}(?:\.\d{1,2})?$/.test(work.unit_price)
+                || Number(work.unit_price) <= 0,
+        );
+
+        if (hasInvalidPrice) {
+            setActionError(
+                'Enter a valid positive unit price for every selected additional work.',
+            );
+            return;
+        }
+
+        if (items.length === 0 && selectedAdditionalWorkIds.length === 0) {
             setActionError('Select at least one work item.');
             return;
         }
@@ -59,8 +91,10 @@ function ActsPage({ projectId }: ActsPageProps) {
         setActionError(null);
 
         try {
-            await createAct(projectId, items);
+            await createAct(projectId, items, additionalWorks);
             setQuantities({});
+            setSelectedAdditionalWorkIds([]);
+            setAdditionalWorkPrices({});
             await loadData();
             setActiveTab('existing');
         } catch (err) {
@@ -122,6 +156,7 @@ function ActsPage({ projectId }: ActsPageProps) {
     const hasAvailableLines = lines.some(
         (line) => Number(line.available_qty) > 0,
     );
+    const hasAvailableAdditionalWorks = additionalWorks.length > 0;
 
     return (
         <main className="container">
@@ -159,65 +194,126 @@ function ActsPage({ projectId }: ActsPageProps) {
                     <h2>Create a new act</h2>
                     <p>Select available work quantities to include in the act.</p>
 
-                    {!hasAvailableLines ? (
+                    {!hasAvailableLines && !hasAvailableAdditionalWorks && (
                         <p className="empty-availability">
                             No confirmed quantities are currently available for a new act.
                         </p>
-                    ) : (
-                        <>
+                    )}
+
+                    {hasAvailableLines && (
+                        <div className="table-wrapper">
+                            <table>
+                                <thead>
+                                <tr>
+                                    <th>Work description</th>
+                                    <th>Available</th>
+                                    <th>Unit</th>
+                                    <th>Quantity for act</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {lines.map((line) => {
+                                    const available = Number(line.available_qty);
+
+                                    return (
+                                        <tr key={line.estimate_line_id}>
+                                            <td>{line.description}</td>
+                                            <td>{line.available_qty}</td>
+                                            <td>{line.unit}</td>
+                                            <td>
+                                                <input
+                                                    className="act-quantity-input"
+                                                    type="number"
+                                                    min="0"
+                                                    max={line.available_qty}
+                                                    step="0.001"
+                                                    disabled={available <= 0}
+                                                    value={quantities[line.estimate_line_id] ?? ''}
+                                                    onChange={(event) =>
+                                                        setQuantities((current) => ({
+                                                            ...current,
+                                                            [line.estimate_line_id]: event.target.value,
+                                                        }))
+                                                    }
+                                                />
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    {hasAvailableAdditionalWorks && (
+                        <div className="additional-works-section">
+                            <h3>Additional works</h3>
+                            <p>These works are not included in the estimate and will be listed separately.</p>
+
                             <div className="table-wrapper">
                                 <table>
                                     <thead>
                                     <tr>
-                                        <th>Work description</th>
-                                        <th>Available</th>
+                                        <th>Select</th>
+                                        <th>Description</th>
+                                        <th>Quantity</th>
                                         <th>Unit</th>
-                                        <th>Quantity for act</th>
+                                        <th>Unit price (UAH)</th>
                                     </tr>
                                     </thead>
                                     <tbody>
-                                    {lines.map((line) => {
-                                        const available = Number(line.available_qty);
-
-                                        return (
-                                            <tr key={line.estimate_line_id}>
-                                                <td>{line.description}</td>
-                                                <td>{line.available_qty}</td>
-                                                <td>{line.unit}</td>
-                                                <td>
-                                                    <input
-                                                        className="act-quantity-input"
-                                                        type="number"
-                                                        min="0"
-                                                        max={line.available_qty}
-                                                        step="0.001"
-                                                        disabled={available <= 0}
-                                                        value={quantities[line.estimate_line_id] ?? ''}
-                                                        onChange={(event) =>
-                                                            setQuantities((current) => ({
-                                                                ...current,
-                                                                [line.estimate_line_id]: event.target.value,
-                                                            }))
-                                                        }
-                                                    />
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
+                                    {additionalWorks.map((work) => (
+                                        <tr key={work.id}>
+                                            <td>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedAdditionalWorkIds.includes(work.id)}
+                                                    onChange={(event) =>
+                                                        setSelectedAdditionalWorkIds((current) =>
+                                                            event.target.checked
+                                                                ? [...current, work.id]
+                                                                : current.filter((id) => id !== work.id),
+                                                        )
+                                                    }
+                                                />
+                                            </td>
+                                            <td>{work.description}</td>
+                                            <td>{work.qty}</td>
+                                            <td>{work.unit}</td>
+                                            <td>
+                                                <input
+                                                    className="act-quantity-input"
+                                                    type="number"
+                                                    min="0.01"
+                                                    step="0.01"
+                                                    placeholder="0.00"
+                                                    value={additionalWorkPrices[work.id] ?? ''}
+                                                    onChange={(event) =>
+                                                        setAdditionalWorkPrices((current) => ({
+                                                            ...current,
+                                                            [work.id]: event.target.value,
+                                                        }))
+                                                    }
+                                                />
+                                            </td>
+                                        </tr>
+                                    ))}
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    )}
 
-                            <div className="create-act-actions">
-                                <button
-                                    className="confirm-button"
-                                    disabled={creating}
-                                    onClick={handleCreateAct}
-                                >
-                                    {creating ? 'Creating...' : 'Create Act'}
-                                </button>
-                            </div>
-                        </>
+                    {(hasAvailableLines || hasAvailableAdditionalWorks) && (
+                        <div className="create-act-actions">
+                            <button
+                                className="confirm-button"
+                                disabled={creating}
+                                onClick={handleCreateAct}
+                            >
+                                {creating ? 'Creating...' : 'Create Act'}
+                            </button>
+                        </div>
                     )}
                 </section>
             )}
@@ -262,6 +358,21 @@ function ActsPage({ projectId }: ActsPageProps) {
                                             </div>
                                         ))}
                                     </div>
+
+                                    {act.additional_works.length > 0 && (
+                                        <div className="act-lines additional-works">
+                                            <h4>Additional works</h4>
+
+                                            {act.additional_works.map((work) => (
+                                                <div className="act-line" key={work.id}>
+                                                    <span>{work.description}</span>
+                                                    <span>{work.qty} {work.unit}</span>
+                                                    <span>{formatMoney(work.unit_price)} UAH / unit</span>
+                                                    <strong>{formatMoney(work.line_total)} UAH</strong>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
 
                                     <div className="act-actions">
                                         {act.status === 'draft' && (

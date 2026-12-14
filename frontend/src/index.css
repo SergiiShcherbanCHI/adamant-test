@@ -655,3 +655,38 @@ tbody tr:last-child td {
   color: #6b7280;
   font-size: 13px;
 }
+
+.proposal-select {
+  width: 100%;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.proposal-select:focus {
+  outline: none;
+}
+
+.proposal-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.additional-description-field {
+  width: 100%;
+}
+
+.additional-description-field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.additional-works .act-line {
+  grid-template-columns: 1fr 120px 140px 120px;
+}

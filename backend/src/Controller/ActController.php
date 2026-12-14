@@ -6,6 +6,7 @@ use App\Entity\Estimate;
 use App\Repository\ActRepository;
 use App\Service\ActService;
 use App\Service\ActStatusService;
+use App\Repository\ActAdditionalWorkRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -55,6 +56,20 @@ class ActController extends AbstractController
 				];
 			}
 
+			$additionalWorks = [];
+
+			foreach ($act->getAdditionalWorks() as $work) {
+				$additionalWorks[] = [
+					'id' => $work->getId(),
+					'work_confirmation_id' => $work->getWorkConfirmation()->getId(),
+					'description' => $work->getDescription(),
+					'unit' => $work->getUnit(),
+					'qty' => $work->getQty(),
+					'unit_price' => $work->getUnitPrice(),
+					'line_total' => $work->getLineTotal(),
+				];
+			}
+
 			$data[] = [
 				'id' => $act->getId(),
 				'number' => $act->getNumber(),
@@ -70,6 +85,49 @@ class ActController extends AbstractController
 				'approved_at' => $act->getApprovedAt()?->format(DATE_ATOM),
 				'cancelled_at' => $act->getCancelledAt()?->format(DATE_ATOM),
 				'lines' => $lines,
+				'additional_works' => $additionalWorks,
+			];
+		}
+
+		return $this->json([
+			'success' => true,
+			'data' => $data,
+			'total' => count($data),
+		]);
+	}
+
+	#[Route(
+		'/api/estimates/{estimateId}/acts/available-additional-works',
+		name: 'api_estimate_acts_available_additional_works',
+		methods: ['GET']
+	)]
+	public function availableAdditionalWorks(
+		int $estimateId,
+		EntityManagerInterface $entityManager,
+		ActAdditionalWorkRepository $repository,
+	): JsonResponse {
+		$estimate = $entityManager
+			->getRepository(Estimate::class)
+			->find($estimateId);
+
+		if (!$estimate) {
+			return $this->json([
+				'success' => false,
+				'message' => 'Estimate not found.',
+			], 404);
+		}
+
+		$works = $repository->findAvailableForEstimate($estimateId);
+
+		$data = [];
+
+		foreach ($works as $work) {
+			$data[] = [
+				'id' => $work->getId(),
+				'description' => $work->getDescription(),
+				'unit' => $work->getUnit(),
+				'qty' => $work->getQty(),
+				'confirmed_at' => $work->getConfirmedAt()?->format(DATE_ATOM),
 			];
 		}
 
@@ -112,6 +170,20 @@ class ActController extends AbstractController
 			];
 		}
 
+		$additionalWorks = [];
+
+		foreach ($act->getAdditionalWorks() as $work) {
+			$additionalWorks[] = [
+				'id' => $work->getId(),
+				'work_confirmation_id' => $work->getWorkConfirmation()->getId(),
+				'description' => $work->getDescription(),
+				'unit' => $work->getUnit(),
+				'qty' => $work->getQty(),
+				'unit_price' => $work->getUnitPrice(),
+				'line_total' => $work->getLineTotal(),
+			];
+		}
+
 		return $this->json([
 			'success' => true,
 			'data' => [
@@ -129,6 +201,7 @@ class ActController extends AbstractController
 				'approved_at' => $act->getApprovedAt()?->format(DATE_ATOM),
 				'cancelled_at' => $act->getCancelledAt()?->format(DATE_ATOM),
 				'lines' => $lines,
+				'additional_works' => $additionalWorks,
 			],
 		]);
 	}
@@ -148,7 +221,8 @@ class ActController extends AbstractController
 
 			$act = $actService->create(
 				$estimateId,
-				$data['items'] ?? []
+				$data['items'] ?? [],
+				$data['additional_work_ids'] ?? []
 			);
 
 			$lines = [];
@@ -165,6 +239,20 @@ class ActController extends AbstractController
 				];
 			}
 
+			$additionalWorks = [];
+
+			foreach ($act->getAdditionalWorks() as $work) {
+				$additionalWorks[] = [
+					'id' => $work->getId(),
+					'work_confirmation_id' => $work->getWorkConfirmation()->getId(),
+					'description' => $work->getDescription(),
+					'unit' => $work->getUnit(),
+					'qty' => $work->getQty(),
+					'unit_price' => $work->getUnitPrice(),
+					'line_total' => $work->getLineTotal(),
+				];
+			}
+
 			return $this->json([
 				'success' => true,
 				'data' => [
@@ -176,6 +264,7 @@ class ActController extends AbstractController
 					'vat_amount' => $act->getVatAmount(),
 					'total' => $act->getTotal(),
 					'lines' => $lines,
+					'additional_works' => $additionalWorks,
 				],
 			], 201);
 		} catch (InvalidArgumentException $exception) {

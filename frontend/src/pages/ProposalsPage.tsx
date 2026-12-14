@@ -12,6 +12,9 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
     const [proposals, setProposals] = useState<Proposal[]>([]);
     const [availability, setAvailability] = useState<EstimateLine[]>([]);
     const [quantities, setQuantities] = useState<Record<number, string>>({});
+    const [selectedLines, setSelectedLines] = useState<Record<number, string>>({});
+    const [additionalDescriptions, setAdditionalDescriptions] = useState<Record<number, string>>({});
+    const [additionalUnits, setAdditionalUnits] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
@@ -33,6 +36,19 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
                 });
 
                 setQuantities(initialQuantities);
+
+                const initialDescriptions: Record<number, string> = {};
+                const initialUnits: Record<number, string> = {};
+
+                items.forEach((item) => {
+                    if (item.work_type === 'additional') {
+                        initialDescriptions[item.id] = item.raw_text;
+                        initialUnits[item.id] = '';
+                    }
+                });
+
+                setAdditionalDescriptions(initialDescriptions);
+                setAdditionalUnits(initialUnits);
             })
             .catch((err: Error) => setError(err.message))
             .finally(() => setLoading(false));
@@ -73,6 +89,52 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
         }
     }
 
+    async function handleConfirmAdditional(proposal: Proposal) {
+        const description = additionalDescriptions[proposal.id]?.trim();
+        const unit = additionalUnits[proposal.id]?.trim();
+        const qty = quantities[proposal.id]?.trim();
+
+        if (!description) {
+            setActionError('Enter a description for the additional work.');
+            return;
+        }
+
+        if (!unit) {
+            setActionError('Enter a unit for the additional work.');
+            return;
+        }
+
+        if (!qty || !/^\d{1,9}(\.\d{1,3})?$/.test(qty) || Number(qty) <= 0) {
+            setActionError('Enter a valid quantity greater than zero (up to 3 decimal places).');
+            return;
+        }
+
+        setProcessingId(proposal.id);
+        setActionError(null);
+
+        try {
+            await apiPost(`/proposals/${proposal.id}/confirm-additional`, {
+                description,
+                unit,
+                qty,
+            });
+
+            setProposals((current) =>
+                current.map((item) =>
+                    item.id === proposal.id
+                        ? {...item, status: 'confirmed'}
+                        : item,
+                ),
+            );
+        } catch (err) {
+            setActionError(
+                err instanceof Error ? err.message : 'Failed to confirm additional work.',
+            );
+        } finally {
+            setProcessingId(null);
+        }
+    }
+
     async function handleReject(proposal: Proposal) {
         const confirmed = window.confirm(
             `Are you sure you want to reject proposal #${proposal.id}?`,
@@ -102,6 +164,47 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
         }
     }
 
+    async function handleResolve(proposal: Proposal) {
+        const estimateLineId = selectedLines[proposal.id];
+        const qty = quantities[proposal.id]?.trim();
+
+        if (!estimateLineId) {
+            setActionError('Please select an estimate line.');
+            return;
+        }
+
+        if (!qty || !/^\d+(\.\d{1,3})?$/.test(qty) || Number(qty) <= 0) {
+            setActionError('Enter a valid quantity greater than zero (up to 3 decimal places).');
+            return;
+        }
+
+        setProcessingId(proposal.id);
+        setActionError(null);
+
+        try {
+            await apiPost(`/proposals/${proposal.id}/resolve`, {
+                estimate_line_id: Number(estimateLineId),
+                qty,
+            });
+
+            const updatedProposals = await getProposals(projectId);
+
+            setProposals(updatedProposals);
+
+            const updatedAvailability = await apiGet<EstimateLine[]>(
+                `/estimates/${projectId}/availability`,
+            );
+
+            setAvailability(updatedAvailability);
+        } catch (err) {
+            setActionError(
+                err instanceof Error ? err.message : 'Failed to resolve proposal.',
+            );
+        } finally {
+            setProcessingId(null);
+        }
+    }
+
     if (loading) return <p>Loading proposals...</p>;
     if (error) return <p>Error: {error}</p>;
 
@@ -121,6 +224,11 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
                     {proposals.map((proposal) => {
                         const canReview = ['pending', 'needs_info'].includes(proposal.status);
                         const canConfirm = canReview && proposal.work_type === 'estimate';
+                        const canResolve =
+                            proposal.status === 'needs_info' &&
+                            proposal.work_type === 'unclassified';
+                        const canConfirmAdditional =
+                            canReview && proposal.work_type === 'additional';
 
                         const estimateAvailability = availability.find(
                             (line) => line.estimate_line_id === proposal.estimate_line?.id,
@@ -157,6 +265,34 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
                                 )}
 
                                 <div className="proposal-details">
+                                    {canResolve && (
+                                        <label>
+                                            Match with estimate line:
+                                            <select
+                                                className="proposal-select"
+                                                value={selectedLines[proposal.id] ?? ''}
+                                                disabled={processingId === proposal.id}
+                                                onChange={(event) =>
+                                                    setSelectedLines((current) => ({
+                                                        ...current,
+                                                        [proposal.id]: event.target.value,
+                                                    }))
+                                                }
+                                            >
+                                                <option value="">Select estimate line</option>
+
+                                                {availability.map((line) => (
+                                                    <option
+                                                        key={line.estimate_line_id}
+                                                        value={line.estimate_line_id}
+                                                    >
+                                                        {line.description} ({line.unit})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                    )}
+
                                     {canConfirm && (
                                         <label>
                                             Quantity to confirm:
@@ -174,6 +310,60 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
                                                 }
                                             />
                                         </label>
+                                    )}
+
+                                    {canConfirmAdditional && (
+                                        <>
+                                            <label className="additional-description-field">
+                                                Description:
+                                                <input
+                                                    type="text"
+                                                    maxLength={255}
+                                                    value={additionalDescriptions[proposal.id] ?? ''}
+                                                    disabled={processingId === proposal.id}
+                                                    onChange={(event) =>
+                                                        setAdditionalDescriptions((current) => ({
+                                                            ...current,
+                                                            [proposal.id]: event.target.value,
+                                                        }))
+                                                    }
+                                                />
+                                            </label>
+
+                                            <label>
+                                                Unit:
+                                                <input
+                                                    type="text"
+                                                    maxLength={32}
+                                                    placeholder="шт, м"
+                                                    value={additionalUnits[proposal.id] ?? ''}
+                                                    disabled={processingId === proposal.id}
+                                                    onChange={(event) =>
+                                                        setAdditionalUnits((current) => ({
+                                                            ...current,
+                                                            [proposal.id]: event.target.value,
+                                                        }))
+                                                    }
+                                                />
+                                            </label>
+
+                                            <label>
+                                                Quantity:
+                                                <input
+                                                    type="number"
+                                                    min="0.001"
+                                                    step="0.001"
+                                                    value={quantities[proposal.id] ?? ''}
+                                                    disabled={processingId === proposal.id}
+                                                    onChange={(event) =>
+                                                        setQuantities((current) => ({
+                                                            ...current,
+                                                            [proposal.id]: event.target.value,
+                                                        }))
+                                                    }
+                                                />
+                                            </label>
+                                        </>
                                     )}
 
                                     {proposal.proposed_qty && !canConfirm && (
@@ -231,6 +421,28 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
                                         >
                                             Reject
                                         </button>
+
+                                        {canResolve && (
+                                            <button
+                                                className="confirm-button"
+                                                disabled={processingId === proposal.id}
+                                                onClick={() => handleResolve(proposal)}
+                                            >
+                                                {processingId === proposal.id ? 'Processing...' : 'Resolve'}
+                                            </button>
+                                        )}
+
+                                        {canConfirmAdditional && (
+                                            <button
+                                                className="confirm-button"
+                                                disabled={processingId === proposal.id}
+                                                onClick={() => handleConfirmAdditional(proposal)}
+                                            >
+                                                {processingId === proposal.id
+                                                    ? 'Processing...'
+                                                    : 'Confirm additional work'}
+                                            </button>
+                                        )}
 
                                         {canConfirm && (
                                             <button

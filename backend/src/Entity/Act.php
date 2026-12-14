@@ -66,9 +66,18 @@ class Act
 	)]
 	private Collection $lines;
 
+	#[ORM\OneToMany(
+		targetEntity: ActAdditionalWork::class,
+		mappedBy: 'act',
+		cascade: ['persist'],
+		orphanRemoval: true
+	)]
+	private Collection $additionalWorks;
+
 	public function __construct()
 	{
 		$this->lines = new ArrayCollection();
+		$this->additionalWorks = new ArrayCollection();
 	}
 
 	/**
@@ -77,6 +86,24 @@ class Act
 	public function getLines(): Collection
 	{
 		return $this->lines;
+	}
+
+	/**
+	 * @return Collection<int, ActAdditionalWork>
+	 */
+	public function getAdditionalWorks(): Collection
+	{
+		return $this->additionalWorks;
+	}
+
+	public function addAdditionalWork(ActAdditionalWork $work): static
+	{
+		if (!$this->additionalWorks->contains($work)) {
+			$this->additionalWorks->add($work);
+			$work->setAct($this);
+		}
+
+		return $this;
 	}
 
 	public function addLine(ActLine $line): static
