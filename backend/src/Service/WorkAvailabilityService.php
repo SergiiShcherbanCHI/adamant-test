@@ -56,6 +56,7 @@ readonly class WorkAvailabilityService
 				'estimate_line_id' => $lineId,
 				'description' => $line->getDescription(),
 				'unit' => $line->getUnit(),
+				'unit_price' => $line->getUnitPrice(),
 				'planned_qty' => $this->fromMilliUnits($plannedQty),
 				'confirmed_qty' => $this->fromMilliUnits($confirmedQty),
 				'reserved_qty' => $this->fromMilliUnits($reservedQty),

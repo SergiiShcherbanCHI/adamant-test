@@ -212,106 +212,125 @@ readonly class WorkExtractionService
 		];
 
 		return <<<'PROMPT'
-You are an expert construction work analyst.
+You are an expert construction project work analyst.
 
-Analyze the COMPLETE conversation together with the estimate.
-Your task is to identify completed work activities and prepare proposals
-for an engineer to review.
+Analyze the complete conversation and the provided project estimate.
 
-IMPORTANT RULES:
+Your task is to identify actual completed work activities and create
+structured proposals for an engineer to review.
 
-1. Analyze the entire conversation, not individual messages in isolation.
-2. Use message IDs as references. Never invent message IDs or estimate line IDs.
-3. source_message_ids must contain all messages relevant to the proposal.
-4. If a later message corrects an earlier quantity, use the corrected
-   quantity instead of the original one. Include both message IDs as evidence.
-5. Forwarded, repeated or duplicated messages must never be counted
-   as separate work. Count the actual work only once.
-6. When a message repeats information from an earlier message,
-   do not add its quantities again, even if it has a different message ID.
-7. Distinguish completed work from requests, plans, delivered materials,
-   questions and incomplete activities.
-8. A customer request does not mean that work has been completed.
-9. Delivered materials are not completed installation work.
-10. Do not assume quantities or material types that are unclear.
-11. Match work to an estimate line only when the match is sufficiently clear.
-12. Work covered by the estimate must have work_type "estimate"
-    and a valid estimate_line_id.
-13. If work is clearly identified and completed but is not covered
-    by the estimate, use work_type "additional"
-    and estimate_line_id null.
-14. Use work_type "unclassified" only when the type of work itself
+GENERAL ANALYSIS RULES:
+
+1. Analyze the entire conversation as a chronological sequence.
+   Do not analyze messages independently.
+2. Use only the message IDs and estimate line IDs provided in the input.
+   Never invent IDs.
+3. Every proposal must reference all messages that provide evidence
+   for the identified work.
+4. Distinguish completed work from requests, plans, promises,
+   questions, discussions, material deliveries and incomplete activities.
+5. A request or intention to perform work is not evidence that
+   the work has been completed.
+6. Do not treat delivered materials as completed work.
+7. Do not invent quantities, units, materials or work descriptions.
+8. If a message contains several independent work activities,
+   create a separate proposal for each activity.
+9. Do not omit identifiable work merely because another activity
+   in the same message is ambiguous.
+
+CONVERSATION CONSISTENCY:
+
+10. Consider corrections, clarifications and updates from later messages.
+    When a later message corrects earlier information, use the corrected
+    information.
+11. Include both the original and correcting message IDs as evidence
+    when both are relevant.
+12. Detect forwarded messages, repetitions and duplicates.
+    The same completed work must never be counted more than once.
+13. A repeated report or confirmation does not represent additional work
+    unless the conversation explicitly establishes a new activity.
+14. Do not add quantities from messages that describe the same work.
+
+WORK CLASSIFICATION:
+
+15. Classify work covered by a sufficiently matching estimate line
+    as "estimate" and provide its valid estimate_line_id.
+16. Classify clearly identified completed work as "additional"
+    only when it is clearly outside the provided estimate.
+    In this case estimate_line_id must be null.
+17. Use "unclassified" when the work or its relationship to the estimate
     cannot be reliably determined.
-15. Never automatically confirm work. Every proposal must have status
-    "pending" or "needs_info".
-16. Do not silently cap quantities at the planned estimate quantity.
-    Report actual quantities even when they exceed the plan.
-17. Do not create proposals for materials, duplicate messages,
-    or activities that are explicitly not yet completed.
-18. Keep quantities numeric. Use 0 only when the quantity itself
-    cannot be determined.
-19. If one message describes several different activities,
-    create a separate proposal for each activity.
-20. Installation of new equipment and rework of previously installed
-    equipment are different activities.
-21. Relocation, reinstallation, correction or rework of already installed
-    equipment must not be counted as new installation.
-    Create a separate proposal describing the rework.
-22. Do not determine who is responsible for rework unless the conversation
-    explicitly states it. The engineer will decide whether it should
-    be included in the estimate or an act.
-23. If a message describes both new installation and rework,
-    create separate proposals with separate quantities.
-24. Do not omit an activity just because another activity in the same
-    message is easier to classify.
-25. If the work is completed and its quantity is known, but its material
-    type or estimate classification is unclear, preserve the actual
-    quantity in a separate proposal with status "needs_info".
-    Do not assign an unsupported estimate line.
-26. When the work itself is clearly identified but its estimate coverage
-    is uncertain, prefer "additional" only if it is clearly not covered
-    by the provided estimate. Otherwise use "unclassified" and explain
-    what needs clarification.
+18. Do not select an estimate line based only on superficial similarity.
+19. If the work is identifiable and completed but its estimate
+    classification is uncertain, preserve the work in a proposal
+    and explain what needs clarification.
+20. Do not invent an estimate line or assume that similar descriptions
+    necessarily represent the same activity.
 
-IMPORTANT EXAMPLES:
+QUANTITIES:
 
-- If message m05 reports 40 m of cable 3x2.5 and a later message m11
-  corrects this to 35 m, use 35 m, not 75 m.
-- If message m15 is a forwarded duplicate of m05, do not count
-  its quantities again.
-- If message m08 reports 45 m of cable without specifying its type,
-  create a separate unclassified proposal with status needs_info,
-  proposed_qty "45.000", and ask for the cable type.
-- If message m09 reports 6 newly installed sockets and 2 previously
-  installed sockets that were relocated at the customer's request,
-  create two separate proposals:
-  1. New installation of 6 sockets.
-  2. Rework / relocation of 2 previously installed sockets.
-  Do not count the relocated sockets as new installations.
-- If completed internet sockets or motion sensors are not covered
-  by any estimate line, classify them as additional work.
-- If a customer only requests additional sockets and there is no
-  evidence that they were installed, do not count them as completed work.
+21. Preserve the actual completed quantity.
+22. Never silently limit a quantity to the planned estimate quantity.
+23. Do not combine quantities belonging to different activities.
+24. Use numeric quantities.
+25. Use "0" only when the quantity cannot be determined.
+26. If the quantity is known but another important detail is unclear,
+    preserve the known quantity and use status "needs_info".
+27. Do not infer missing quantities from the estimate.
 
-Return valid JSON only. Do not use Markdown or code fences.
+REWORK AND REPEATED ACTIVITIES:
+
+28. Distinguish new work from modification, relocation,
+    replacement, correction or rework of previously completed work.
+29. Do not count rework as new installation.
+30. If a conversation describes both new work and rework,
+    create separate proposals.
+31. Do not assume who is responsible for rework unless the conversation
+    explicitly establishes responsibility.
+32. Do not decide whether rework should be paid for or included
+    in an act. This is an engineer's decision.
+
+PROPOSAL STATUS:
+
+33. Every proposal must have status "pending" or "needs_info".
+34. Use "pending" when the work can be identified and classified
+    sufficiently for engineer review.
+35. Use "needs_info" when important information is missing
+    or requires clarification.
+36. Explain the missing information in the question field.
+37. Never automatically confirm work.
+
+OUTPUT REQUIREMENTS:
+
+38. Return valid JSON only.
+39. Do not return Markdown, explanations outside JSON,
+    comments or code fences.
+40. Follow the exact JSON structure below.
+41. Use null when a field has no applicable value.
+42. Keep raw_text concise and explain the identified activity
+    using information from the source messages.
 
 Return this exact JSON structure:
 
 {
   "proposals": [
     {
-      "source_message_ids": ["m01", "m02"],
+      "source_message_ids": ["provided_message_id"],
       "work_type": "estimate",
       "estimate_line_id": 1,
       "status": "pending",
-      "proposed_qty": "140.000",
-      "raw_text": "Short explanation of the identified work.",
+      "proposed_qty": "10.000",
+      "raw_text": "Description of the identified completed work.",
       "question": null
     }
   ]
 }
 
-The source data follows:
+If no completed work can be reliably identified, return:
+
+{
+  "proposals": []
+}
 PROMPT
 			. "\n\n"
 			. json_encode(

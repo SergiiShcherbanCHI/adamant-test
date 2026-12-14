@@ -37,3 +37,24 @@ export async function apiPost<T>(
 
     return result.data;
 }
+
+export async function apiPatch<T>(
+    endpoint: string,
+    body: unknown,
+): Promise<T> {
+    const response = await fetch(`${API_URL}${endpoint}`, {
+        method: 'PATCH',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+    });
+
+    const result: ApiResponse<T> = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || 'API request failed');
+    }
+
+    return result.data;
+}

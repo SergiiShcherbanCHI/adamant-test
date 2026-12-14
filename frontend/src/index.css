@@ -690,3 +690,39 @@ tbody tr:last-child td {
 .additional-works .act-line {
   grid-template-columns: 1fr 120px 140px 120px;
 }
+
+.price-display {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.price-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 150px;
+}
+
+.price-input {
+  width: 120px;
+  box-sizing: border-box;
+}
+
+.price-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price-actions .btn,
+.price-display .btn {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.price-error {
+  margin-top: 12px;
+  color: #dc2626;
+}
