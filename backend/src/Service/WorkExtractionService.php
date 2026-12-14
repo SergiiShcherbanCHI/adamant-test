@@ -382,15 +382,13 @@ PROMPT
 			);
 		}
 
-		$sourceIds = array_values(array_unique($sourceIds));
-
 		foreach ($sourceIds as $sourceId) {
 			if (!is_string($sourceId) || !isset($messageMap[$sourceId])) {
-				throw new RuntimeException(
-					sprintf('Unknown source message ID: %s',  $sourceId)
-				);
+				throw new RuntimeException('Invalid or unknown source message ID.');
 			}
 		}
+
+		$sourceIds = array_values(array_unique($sourceIds));
 
 		$workType = $item['work_type'] ?? null;
 

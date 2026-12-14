@@ -31,4 +31,29 @@ class ChatMessageRepository extends ServiceEntityRepository
 			->getQuery()
 			->getResult();
 	}
+
+	/**
+	 * @param string[] $externalIds
+	 * @return ChatMessage[]
+	 */
+	public function findByExternalIdsForEstimate(
+		int $estimateId,
+		array $externalIds
+	): array {
+		if ($externalIds === []) {
+			return [];
+		}
+
+		return $this->createQueryBuilder('message')
+			->leftJoin('message.teamMember', 'teamMember')
+			->addSelect('teamMember')
+			->andWhere('IDENTITY(message.estimate) = :estimateId')
+			->andWhere('message.externalId IN (:externalIds)')
+			->setParameter('estimateId', $estimateId)
+			->setParameter('externalIds', $externalIds)
+			->orderBy('message.sentAt', 'ASC')
+			->addOrderBy('message.id', 'ASC')
+			->getQuery()
+			->getResult();
+	}
 }

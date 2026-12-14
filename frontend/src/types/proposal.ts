@@ -1,3 +1,10 @@
+export interface SourceMessage {
+    external_id: string;
+    content: string;
+    sender_name: string | null;
+    sent_at: string | null;
+}
+
 export interface Proposal {
     id: number;
     work_type: 'estimate' | 'additional' | 'unclassified';
@@ -18,4 +25,5 @@ export interface Proposal {
         sent_at: string;
     } | null;
     extraction_run_id: number;
+    source_messages: SourceMessage[];
 }

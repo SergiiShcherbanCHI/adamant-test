@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Repository\EstimateRepository;
 use App\Repository\WorkProposalRepository;
+use App\Repository\ChatMessageRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
@@ -14,6 +15,7 @@ class WorkProposalController extends AbstractController
 	public function __construct(
 		private readonly EstimateRepository $estimateRepository,
 		private readonly WorkProposalRepository $workProposalRepository,
+		private readonly ChatMessageRepository $chatMessageRepository,
 	) {
 	}
 
@@ -38,6 +40,22 @@ class WorkProposalController extends AbstractController
 			$estimateLine = $proposal->getEstimateLine();
 			$chatMessage = $proposal->getChatMessage();
 			$teamMember = $chatMessage?->getTeamMember();
+			$sourceMessages = $this->chatMessageRepository->findByExternalIdsForEstimate(
+				$estimateId,
+				$proposal->getSourceMessageIds()
+			);
+
+			$sourceMessagesData = array_map(
+				static function ($message): array {
+					return [
+						'external_id' => $message->getExternalId(),
+						'content' => $message->getContent(),
+						'sender_name' => $message->getTeamMember()?->getName(),
+						'sent_at' => $message->getSentAt()?->format(DATE_ATOM),
+					];
+				},
+				$sourceMessages
+			);
 
 			$data[] = [
 				'id' => $proposal->getId(),
@@ -59,6 +77,7 @@ class WorkProposalController extends AbstractController
 					'sent_at' => $chatMessage->getSentAt()?->format(DATE_ATOM),
 				] : null,
 				'extraction_run_id' => $proposal->getExtractionRun()?->getId(),
+				'source_messages' => $sourceMessagesData,
 			];
 		}
 

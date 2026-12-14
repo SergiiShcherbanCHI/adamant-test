@@ -386,30 +386,39 @@ function ProposalsPage({projectId}: ProposalsPageProps) {
 
                                 <div className="source-message">
                                     <div className="source-message-header">
-                                        <strong>Source message</strong>
+                                        <strong>Source messages</strong>
                                         <span className="source-message-ids">
                                           IDs: {proposal.source_message_ids.join(', ')}
                                         </span>
                                     </div>
 
-                                    {proposal.chat_message && (
-                                        <div className="source-message-meta">
-                                          <span>
-                                            <strong>Author:</strong>{' '}
-                                              {proposal.chat_message.sender_name ?? 'Unknown sender'}
-                                          </span>
-
-                                            {proposal.chat_message.sent_at && (
-                                                <span>
+                                    {proposal.source_messages.length > 0 ? (
+                                        proposal.source_messages.map((message, index) => (
+                                            <div
+                                                className="source-message-item"
+                                                key={`${message.external_id}-${index}`}
+                                            >
+                                                <div className="source-message-meta">
+                                                    <span>
+                                                        <strong>ID:</strong> {message.external_id}
+                                                    </span>
+                                                    <span>
+                                                        <strong>Author:</strong>{' '}
+                                                            {message.sender_name ?? 'Unknown sender'}
+                                                        </span>
+                                                    {message.sent_at && (
+                                                        <span>
                                                     <strong>Date:</strong>{' '}
-                                                    {new Date(proposal.chat_message.sent_at).toLocaleString()}
-                                                </span>
-                                            )}
-                                        </div>
+                                                         {new Date(message.sent_at).toLocaleString()}
+                                                    </span>
+                                                    )}
+                                                </div>
+                                                <p>{message.content}</p>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p>{proposal.chat_message?.content ?? proposal.raw_text}</p>
                                     )}
-                                    <p>
-                                        {proposal.chat_message?.content ?? proposal.raw_text}
-                                    </p>
                                 </div>
 
                                 {canReview && (
