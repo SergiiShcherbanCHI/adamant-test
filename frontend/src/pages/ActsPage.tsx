@@ -11,7 +11,11 @@ function formatMoney(value: string): string {
     return Number(value).toFixed(2);
 }
 
-function ActsPage() {
+interface ActsPageProps {
+    projectId: number;
+}
+
+function ActsPage({ projectId }: ActsPageProps) {
     const [acts, setActs] = useState<Act[]>([]);
     const [lines, setLines] = useState<EstimateLine[]>([]);
     const [quantities, setQuantities] = useState<Record<number, string>>({});
@@ -24,8 +28,8 @@ function ActsPage() {
 
     async function loadData() {
         const [actsData, linesData] = await Promise.all([
-            getActs(1),
-            apiGet<EstimateLine[]>('/estimates/1/availability'),
+            getActs(projectId),
+            apiGet<EstimateLine[]>(`/estimates/${projectId}/availability`),
         ]);
 
         setActs(actsData);
@@ -36,7 +40,7 @@ function ActsPage() {
         loadData()
             .catch((err: Error) => setError(err.message))
             .finally(() => setLoading(false));
-    }, []);
+    }, [projectId]);
 
     async function handleCreateAct() {
         const items = lines
@@ -55,7 +59,7 @@ function ActsPage() {
         setActionError(null);
 
         try {
-            await createAct(1, items);
+            await createAct(projectId, items);
             setQuantities({});
             await loadData();
             setActiveTab('existing');
@@ -123,7 +127,7 @@ function ActsPage() {
         <main className="container">
             <header className="page-header">
                 <h1>Acts</h1>
-                <p>Work completion acts for Estimate #1.</p>
+                <p>Work completion acts for Estimate #{projectId}.</p>
             </header>
 
             <nav className="acts-tabs">

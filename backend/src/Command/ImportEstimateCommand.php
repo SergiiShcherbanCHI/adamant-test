@@ -2,14 +2,14 @@
 
 namespace App\Command;
 
-use App\Entity\Estimate;
-use App\Entity\EstimateLine;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Service\EstimateImportService;
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
 
 #[AsCommand(
 	name: 'app:import-estimate',
@@ -18,7 +18,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class ImportEstimateCommand extends Command
 {
 	public function __construct(
-		private readonly EntityManagerInterface $entityManager,
+		private readonly EstimateImportService $importService,
 	) {
 		parent::__construct();
 	}
@@ -36,91 +36,30 @@ class ImportEstimateCommand extends Command
 			return Command::FAILURE;
 		}
 
-		$json = file_get_contents($filePath);
-
-		if ($json === false) {
-			$io->error('Unable to read JSON file.');
-			return Command::FAILURE;
-		}
-
 		try {
-			$data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-		} catch (\JsonException $exception) {
-			$io->error('Invalid JSON: ' . $exception->getMessage());
-			return Command::FAILURE;
-		}
+			$json = file_get_contents($filePath);
 
-		if (
-			empty($data['object'])
-			|| empty($data['lines'])
-			|| !isset($data['vat_rate'])
-		) {
-			$io->error('JSON structure is invalid.');
-			return Command::FAILURE;
-		}
-
-		$existingEstimate = $this->entityManager
-			->getRepository(Estimate::class)
-			->findOneBy(['name' => $data['object']]);
-
-		if ($existingEstimate !== null) {
-			$io->warning('This estimate has already been imported.');
-			return Command::SUCCESS;
-		}
-
-		$estimate = new Estimate();
-		$estimate
-			->setName($data['object'])
-			->setAddress('Не вказано')
-			->setArea('180.00')
-			->setVatRate((string) $data['vat_rate'])
-			->setCreatedAt(new \DateTimeImmutable());
-
-		$this->entityManager->persist($estimate);
-
-		$connection = $this->entityManager->getConnection();
-		$connection->beginTransaction();
-
-		try {
-			foreach ($data['lines'] as $index => $lineData) {
-				if (
-					!isset(
-						$lineData['name'],
-						$lineData['unit'],
-						$lineData['qty'],
-						$lineData['price']
-					)
-				) {
-					throw new \RuntimeException(
-						sprintf('Invalid estimate line at index %d.', $index)
-					);
-				}
-
-				$line = new EstimateLine();
-				$line
-					->setEstimate($estimate)
-					->setDescription($lineData['name'])
-					->setUnit($lineData['unit'])
-					->setPlannedQty(number_format((float) $lineData['qty'], 3, '.', ''))
-					->setUnitPrice((string) $lineData['price'])
-					->setPosition((int) ($lineData['id'] ?? $index + 1));
-
-				$this->entityManager->persist($line);
+			if ($json === false) {
+				throw new RuntimeException('Unable to read JSON file.');
 			}
 
-			$this->entityManager->flush();
-			$connection->commit();
-		} catch (\Throwable $exception) {
-			$connection->rollBack();
-			$io->error('Import failed: ' . $exception->getMessage());
+			$data = json_decode(
+				$json,
+				true,
+				512,
+				JSON_THROW_ON_ERROR
+			);
 
+			$estimate = $this->importService->import($data);
+		} catch (Throwable $exception) {
+			$io->error('Import failed: ' . $exception->getMessage());
 			return Command::FAILURE;
 		}
 
 		$io->success(sprintf(
-			'Imported estimate "%s" with %d lines.',
+			'Imported estimate "%s" with ID %d.',
 			$estimate->getName(),
-			count($data['lines'])
+			$estimate->getId()
 		));
 
 		return Command::SUCCESS;

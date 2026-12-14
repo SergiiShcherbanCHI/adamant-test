@@ -4,7 +4,11 @@ import {getProposals} from '../api/proposals';
 import type {Proposal} from '../types/proposal';
 import type {EstimateLine} from '../types/estimate';
 
-function ProposalsPage() {
+interface ProposalsPageProps {
+    projectId: number;
+}
+
+function ProposalsPage({projectId}: ProposalsPageProps) {
     const [proposals, setProposals] = useState<Proposal[]>([]);
     const [availability, setAvailability] = useState<EstimateLine[]>([]);
     const [quantities, setQuantities] = useState<Record<number, string>>({});
@@ -15,8 +19,8 @@ function ProposalsPage() {
 
     useEffect(() => {
         Promise.all([
-            getProposals(1),
-            apiGet<EstimateLine[]>('/estimates/1/availability'),
+            getProposals(projectId),
+            apiGet<EstimateLine[]>(`/estimates/${projectId}/availability`),
         ])
             .then(([items, lines]) => {
                 setProposals(items);
@@ -32,7 +36,7 @@ function ProposalsPage() {
             })
             .catch((err: Error) => setError(err.message))
             .finally(() => setLoading(false));
-    }, []);
+    }, [projectId]);
 
     async function handleConfirm(proposal: Proposal) {
         const qty = quantities[proposal.id]?.trim();
@@ -57,7 +61,7 @@ function ProposalsPage() {
             );
 
             const updatedAvailability = await apiGet<EstimateLine[]>(
-                '/estimates/1/availability',
+                `/estimates/${projectId}/availability`,
             );
             setAvailability(updatedAvailability);
         } catch (err) {
