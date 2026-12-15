@@ -17,12 +17,12 @@ final class Version20261214080218 extends AbstractMigration
         return '';
     }
 
-	public function up(Schema $schema): void
-	{
-		$this->addSql('ALTER TABLE work_confirmations ADD description VARCHAR(255) DEFAULT \'\' NOT NULL');
-		$this->addSql('ALTER TABLE work_confirmations ADD unit VARCHAR(32) DEFAULT \'\' NOT NULL');
+    public function up(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE work_confirmations ADD description VARCHAR(255) DEFAULT \'\' NOT NULL');
+        $this->addSql('ALTER TABLE work_confirmations ADD unit VARCHAR(32) DEFAULT \'\' NOT NULL');
 
-		$this->addSql('
+        $this->addSql('
         UPDATE work_confirmations wc
         SET
             description = el.description,
@@ -31,11 +31,11 @@ final class Version20261214080218 extends AbstractMigration
         WHERE wc.estimate_line_id = el.id
     ');
 
-		$this->addSql('ALTER TABLE work_confirmations ALTER description DROP DEFAULT');
-		$this->addSql('ALTER TABLE work_confirmations ALTER unit DROP DEFAULT');
+        $this->addSql('ALTER TABLE work_confirmations ALTER description DROP DEFAULT');
+        $this->addSql('ALTER TABLE work_confirmations ALTER unit DROP DEFAULT');
 
-		$this->addSql('ALTER TABLE work_confirmations ALTER estimate_line_id DROP NOT NULL');
-	}
+        $this->addSql('ALTER TABLE work_confirmations ALTER estimate_line_id DROP NOT NULL');
+    }
 
     public function down(Schema $schema): void
     {

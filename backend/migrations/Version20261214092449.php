@@ -17,28 +17,28 @@ final class Version20261214092449 extends AbstractMigration
         return '';
     }
 
-	public function up(Schema $schema): void
-	{
-		$this->addSql(
-			'ALTER TABLE act_additional_works ADD unit_price NUMERIC(12, 2) DEFAULT 0.00 NOT NULL'
-		);
+    public function up(Schema $schema): void
+    {
+        $this->addSql(
+            'ALTER TABLE act_additional_works ADD unit_price NUMERIC(12, 2) DEFAULT 0.00 NOT NULL'
+        );
 
-		$this->addSql(
-			'ALTER TABLE act_additional_works ADD line_total NUMERIC(14, 2) DEFAULT 0.00 NOT NULL'
-		);
+        $this->addSql(
+            'ALTER TABLE act_additional_works ADD line_total NUMERIC(14, 2) DEFAULT 0.00 NOT NULL'
+        );
 
-		$this->addSql(
-			'ALTER TABLE act_additional_works ALTER unit_price DROP DEFAULT'
-		);
+        $this->addSql(
+            'ALTER TABLE act_additional_works ALTER unit_price DROP DEFAULT'
+        );
 
-		$this->addSql(
-			'ALTER TABLE act_additional_works ALTER line_total DROP DEFAULT'
-		);
-	}
+        $this->addSql(
+            'ALTER TABLE act_additional_works ALTER line_total DROP DEFAULT'
+        );
+    }
 
-	public function down(Schema $schema): void
-	{
-		$this->addSql('ALTER TABLE act_additional_works DROP unit_price');
-		$this->addSql('ALTER TABLE act_additional_works DROP line_total');
-	}
+    public function down(Schema $schema): void
+    {
+        $this->addSql('ALTER TABLE act_additional_works DROP unit_price');
+        $this->addSql('ALTER TABLE act_additional_works DROP line_total');
+    }
 }

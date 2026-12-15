@@ -16,24 +16,24 @@ class WorkProposalRepository extends ServiceEntityRepository
         parent::__construct($registry, WorkProposal::class);
     }
 
-	/**
-	 * @return WorkProposal[]
-	 */
-	public function findForEstimate(int $estimateId): array
-	{
-		return $this->createQueryBuilder('proposal')
-			->leftJoin('proposal.estimateLine', 'estimateLine')
-			->addSelect('estimateLine')
-			->leftJoin('proposal.chatMessage', 'chatMessage')
-			->addSelect('chatMessage')
-			->andWhere('IDENTITY(proposal.extractionRun) IN (
+    /**
+     * @return WorkProposal[]
+     */
+    public function findForEstimate(int $estimateId): array
+    {
+        return $this->createQueryBuilder('proposal')
+            ->leftJoin('proposal.estimateLine', 'estimateLine')
+            ->addSelect('estimateLine')
+            ->leftJoin('proposal.chatMessage', 'chatMessage')
+            ->addSelect('chatMessage')
+            ->andWhere('IDENTITY(proposal.extractionRun) IN (
                 SELECT run.id
                 FROM App\Entity\ExtractionRun run
                 WHERE IDENTITY(run.estimate) = :estimateId
             )')
-			->setParameter('estimateId', $estimateId)
-			->orderBy('proposal.id', 'ASC')
-			->getQuery()
-			->getResult();
-	}
+            ->setParameter('estimateId', $estimateId)
+            ->orderBy('proposal.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

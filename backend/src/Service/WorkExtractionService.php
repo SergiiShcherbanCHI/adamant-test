@@ -2,216 +2,217 @@
 
 namespace App\Service;
 
+use App\Entity\ChatMessage;
 use App\Entity\Estimate;
+use App\Entity\EstimateLine;
 use App\Entity\ExtractionRun;
 use App\Entity\WorkProposal;
 use App\Repository\ChatMessageRepository;
 use App\Repository\EstimateLineRepository;
-use DateMalformedStringException;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
-use JsonException;
-use RuntimeException;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
-use Throwable;
 
 readonly class WorkExtractionService
 {
-	public function __construct(
-		private EntityManagerInterface $entityManager,
-		private AiClientService        $aiClient,
-		private ChatMessageRepository  $chatMessageRepository,
-		private EstimateLineRepository $estimateLineRepository,
-	) {
-	}
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private AiClientService $aiClient,
+        private ChatMessageRepository $chatMessageRepository,
+        private EstimateLineRepository $estimateLineRepository,
+    ) {
+    }
 
-	/**
-	 * @throws RedirectionExceptionInterface
-	 * @throws DecodingExceptionInterface
-	 * @throws ClientExceptionInterface
-	 * @throws JsonException
-	 * @throws DateMalformedStringException
-	 * @throws TransportExceptionInterface
-	 * @throws Throwable
-	 * @throws ServerExceptionInterface
-	 */
-	public function extract(int $estimateId): ExtractionRun
-	{
-		$estimate = $this->entityManager
-			->getRepository(Estimate::class)
-			->find($estimateId);
+    /**
+     * @throws RedirectionExceptionInterface
+     * @throws DecodingExceptionInterface
+     * @throws ClientExceptionInterface
+     * @throws \JsonException
+     * @throws \DateMalformedStringException
+     * @throws TransportExceptionInterface
+     * @throws \Throwable
+     * @throws ServerExceptionInterface
+     */
+    public function extract(int $estimateId): ExtractionRun
+    {
+        $estimate = $this->entityManager
+            ->getRepository(Estimate::class)
+            ->find($estimateId);
 
-		if (!$estimate) {
-			throw new RuntimeException(
-				sprintf('Estimate #%d was not found.', $estimateId)
-			);
-		}
+        if (!$estimate) {
+            throw new \RuntimeException(sprintf('Estimate #%d was not found.', $estimateId));
+        }
 
-		$this->assertExtractionAllowed($estimateId);
+        $this->assertExtractionAllowed($estimateId);
 
-		$messages = $this->chatMessageRepository
-			->findForEstimate($estimateId);
+        $messages = $this->chatMessageRepository
+            ->findForEstimate($estimateId);
 
-		$estimateLines = $this->estimateLineRepository
-			->findForEstimate($estimateId);
+        $estimateLines = $this->estimateLineRepository
+            ->findForEstimate($estimateId);
 
-		if ($messages === []) {
-			throw new RuntimeException('No messages found for this estimate.');
-		}
+        if ([] === $messages) {
+            throw new \RuntimeException('No messages found for this estimate.');
+        }
 
-		if ($estimateLines === []) {
-			throw new RuntimeException('No estimate lines found.');
-		}
+        if ([] === $estimateLines) {
+            throw new \RuntimeException('No estimate lines found.');
+        }
 
-		$run = new ExtractionRun()
-			->setEstimate($estimate)
-			->setStatus('running')
-			->setStartedAt(new DateTimeImmutable());
+        $run = new ExtractionRun()
+            ->setEstimate($estimate)
+            ->setStatus('running')
+            ->setStartedAt(new \DateTimeImmutable());
 
-		$this->entityManager->persist($run);
-		$this->entityManager->flush();
+        $this->entityManager->persist($run);
+        $this->entityManager->flush();
 
-		try {
-			$messageMap = $this->buildMessageMap($messages);
+        try {
+            $messageMap = $this->buildMessageMap($messages);
 
-			$prompt = $this->buildPrompt(
-				$estimate,
-				$messages,
-				$estimateLines
-			);
+            $prompt = $this->buildPrompt(
+                $estimate,
+                $messages,
+                $estimateLines
+            );
 
-			$aiResponse = $this->aiClient->generateText($prompt);
-			$data = $this->decodeResponse($aiResponse);
+            $aiResponse = $this->aiClient->generateText($prompt);
+            $data = $this->decodeResponse($aiResponse);
 
-			if (!isset($data['proposals']) || !is_array($data['proposals'])) {
-				throw new RuntimeException(
-					'AI response must contain a proposals array.'
-				);
-			}
+            if (!isset($data['proposals']) || !is_array($data['proposals'])) {
+                throw new \RuntimeException('AI response must contain a proposals array.');
+            }
 
-			$lineMap = [];
+            $lineMap = [];
 
-			foreach ($estimateLines as $line) {
-				$lineMap[$line->getId()] = $line;
-			}
+            foreach ($estimateLines as $line) {
+                $lineId = $line->getId();
 
-			$proposals = [];
+                if (null === $lineId) {
+                    throw new \RuntimeException('Estimate line must be persisted before extraction.');
+                }
 
-			foreach ($data['proposals'] as $item) {
-				if (!is_array($item)) {
-					throw new RuntimeException(
-						'Invalid proposal structure returned by AI.'
-					);
-				}
+                $lineMap[$lineId] = $line;
+                $lineMap[$line->getId()] = $line;
+            }
 
-				$proposals[] = $this->createProposal(
-					$item,
-					$run,
-					$messageMap,
-					$lineMap
-				);
-			}
+            $proposals = [];
 
-			$run
-				->setRawResponse($data)
-				->setStatus('succeeded')
-				->setFinishedAt(new DateTimeImmutable());
+            foreach ($data['proposals'] as $item) {
+                if (!is_array($item)) {
+                    throw new \RuntimeException('Invalid proposal structure returned by AI.');
+                }
 
-			foreach ($proposals as $proposal) {
-				$this->entityManager->persist($proposal);
-			}
+                $proposals[] = $this->createProposal(
+                    $item,
+                    $run,
+                    $messageMap,
+                    $lineMap
+                );
+            }
 
-			$this->entityManager->flush();
+            $run
+                ->setRawResponse($data)
+                ->setStatus('succeeded')
+                ->setFinishedAt(new \DateTimeImmutable());
 
-			return $run;
-		} catch (Throwable $exception) {
-			$run
-				->setStatus('failed')
-				->setError($exception->getMessage())
-				->setFinishedAt(new DateTimeImmutable());
+            foreach ($proposals as $proposal) {
+                $this->entityManager->persist($proposal);
+            }
 
-			$this->entityManager->flush();
+            $this->entityManager->flush();
 
-			throw $exception;
-		}
-	}
+            return $run;
+        } catch (\Throwable $exception) {
+            $run
+                ->setStatus('failed')
+                ->setError($exception->getMessage())
+                ->setFinishedAt(new \DateTimeImmutable());
 
-	private function assertExtractionAllowed(int $estimateId): void
-	{
-		// Repeated extraction is temporarily allowed for testing.
-	}
+            $this->entityManager->flush();
 
-	private function buildMessageMap(array $messages): array
-	{
-		$map = [];
+            throw $exception;
+        }
+    }
 
-		foreach ($messages as $message) {
-			$externalId = $message->getExternalId();
+    private function assertExtractionAllowed(int $estimateId): void
+    {
+        // Repeated extraction is temporarily allowed for testing.
+    }
 
-			if ($externalId === null || $externalId === '') {
-				throw new RuntimeException(
-					sprintf(
-						'Message #%d has no external ID.',
-						$message->getId()
-					)
-				);
-			}
+    /**
+     * @param ChatMessage[] $messages
+     *
+     * @return array<string, ChatMessage>
+     */
+    private function buildMessageMap(array $messages): array
+    {
+        $map = [];
 
-			$map[$externalId] = $message;
-		}
+        foreach ($messages as $message) {
+            $externalId = $message->getExternalId();
 
-		return $map;
-	}
+            if (null === $externalId || '' === $externalId) {
+                throw new \RuntimeException(sprintf('Message #%d has no external ID.', $message->getId()));
+            }
 
-	/**
-	 * @throws JsonException
-	 */
-	private function buildPrompt(
-		Estimate $estimate,
-		array $messages,
-		array $estimateLines
-	): string {
-		$conversation = [];
+            $map[$externalId] = $message;
+        }
 
-		foreach ($messages as $message) {
-			$member = $message->getTeamMember();
+        return $map;
+    }
 
-			$conversation[] = [
-				'id' => $message->getExternalId(),
-				'date' => $message->getSentAt()?->format('Y-m-d H:i:s'),
-				'author' => $member?->getName() ?? 'Unknown',
-				'role' => $member?->getRole() ?? 'unknown',
-				'content' => $message->getContent(),
-			];
-		}
+    /**
+     * @param ChatMessage[]  $messages
+     * @param EstimateLine[] $estimateLines
+     *
+     * @throws \JsonException
+     */
+    private function buildPrompt(
+        Estimate $estimate,
+        array $messages,
+        array $estimateLines,
+    ): string {
+        $conversation = [];
 
-		$lines = [];
+        foreach ($messages as $message) {
+            $member = $message->getTeamMember();
 
-		foreach ($estimateLines as $line) {
-			$lines[] = [
-				'id' => $line->getId(),
-				'description' => $line->getDescription(),
-				'unit' => $line->getUnit(),
-				'planned_qty' => $line->getPlannedQty(),
-				'unit_price' => $line->getUnitPrice(),
-			];
-		}
+            $conversation[] = [
+                'id' => $message->getExternalId(),
+                'date' => $message->getSentAt()?->format('Y-m-d H:i:s'),
+                'author' => $member?->getName() ?? 'Unknown',
+                'role' => $member?->getRole() ?? 'unknown',
+                'content' => $message->getContent(),
+            ];
+        }
 
-		$context = [
-			'estimate' => [
-				'id' => $estimate->getId(),
-				'name' => $estimate->getName(),
-				'address' => $estimate->getAddress(),
-			],
-			'estimate_lines' => $lines,
-			'conversation' => $conversation,
-		];
+        $lines = [];
 
-		return <<<'PROMPT'
+        foreach ($estimateLines as $line) {
+            $lines[] = [
+                'id' => $line->getId(),
+                'description' => $line->getDescription(),
+                'unit' => $line->getUnit(),
+                'planned_qty' => $line->getPlannedQty(),
+                'unit_price' => $line->getUnitPrice(),
+            ];
+        }
+
+        $context = [
+            'estimate' => [
+                'id' => $estimate->getId(),
+                'name' => $estimate->getName(),
+                'address' => $estimate->getAddress(),
+            ],
+            'estimate_lines' => $lines,
+            'conversation' => $conversation,
+        ];
+
+        return <<<'PROMPT'
 You are an expert construction project work analyst.
 
 Analyze the complete conversation and the provided project estimate.
@@ -332,109 +333,112 @@ If no completed work can be reliably identified, return:
   "proposals": []
 }
 PROMPT
-			. "\n\n"
-			. json_encode(
-				$context,
-				JSON_UNESCAPED_UNICODE
-				| JSON_PRETTY_PRINT
-				| JSON_THROW_ON_ERROR
-			);
-	}
+            ."\n\n"
+            .json_encode(
+                $context,
+                JSON_UNESCAPED_UNICODE
+                | JSON_PRETTY_PRINT
+                | JSON_THROW_ON_ERROR
+            );
+    }
 
-	/**
-	 * @throws JsonException
-	 */
-	private function decodeResponse(string $response): array
-	{
-		$response = trim($response);
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws \JsonException
+     */
+    private function decodeResponse(string $response): array
+    {
+        $response = trim($response);
 
-		$response = preg_replace(
-			'/^```(?:json)?\s*|\s*```$/i',
-			'',
-			$response
-		);
+        $response = preg_replace(
+            '/^```(?:json)?\s*|\s*```$/i',
+            '',
+            $response
+        );
 
-		$data = json_decode(
-			$response,
-			true,
-			512,
-			JSON_THROW_ON_ERROR
-		);
+        $data = json_decode(
+            $response,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
 
-		if (!is_array($data)) {
-			throw new RuntimeException('AI returned invalid JSON structure.');
-		}
+        if (!is_array($data)) {
+            throw new \RuntimeException('AI returned invalid JSON structure.');
+        }
 
-		return $data;
-	}
+        return $data;
+    }
 
-	private function createProposal(
-		array $item,
-		ExtractionRun $run,
-		array $messageMap,
-		array $lineMap
-	): WorkProposal {
-		$sourceIds = $item['source_message_ids'] ?? [];
+    /**
+     * @param array<string, mixed>       $item
+     * @param array<string, ChatMessage> $messageMap
+     * @param array<int, EstimateLine>   $lineMap
+     */
+    private function createProposal(
+        array $item,
+        ExtractionRun $run,
+        array $messageMap,
+        array $lineMap,
+    ): WorkProposal {
+        $sourceIds = $item['source_message_ids'] ?? [];
 
-		if (!is_array($sourceIds) || $sourceIds === []) {
-			throw new RuntimeException(
-				'Proposal must contain source_message_ids.'
-			);
-		}
+        if (!is_array($sourceIds) || [] === $sourceIds) {
+            throw new \RuntimeException('Proposal must contain source_message_ids.');
+        }
 
-		foreach ($sourceIds as $sourceId) {
-			if (!is_string($sourceId) || !isset($messageMap[$sourceId])) {
-				throw new RuntimeException('Invalid or unknown source message ID.');
-			}
-		}
+        foreach ($sourceIds as $sourceId) {
+            if (!is_string($sourceId) || !isset($messageMap[$sourceId])) {
+                throw new \RuntimeException('Invalid or unknown source message ID.');
+            }
+        }
 
-		$sourceIds = array_values(array_unique($sourceIds));
+        $sourceIds = array_values(array_unique($sourceIds));
 
-		$workType = $item['work_type'] ?? null;
+        $workType = $item['work_type'] ?? null;
 
-		if (!in_array($workType, ['estimate', 'additional', 'unclassified'], true)) {
-			throw new RuntimeException('Invalid proposal work_type.');
-		}
+        if (!in_array($workType, ['estimate', 'additional', 'unclassified'], true)) {
+            throw new \RuntimeException('Invalid proposal work_type.');
+        }
 
-		$status = $item['status'] ?? null;
+        $status = $item['status'] ?? null;
 
-		if (!in_array($status, ['pending', 'needs_info'], true)) {
-			throw new RuntimeException('Invalid proposal status.');
-		}
+        if (!in_array($status, ['pending', 'needs_info'], true)) {
+            throw new \RuntimeException('Invalid proposal status.');
+        }
 
-		$estimateLine = null;
-		$estimateLineId = $item['estimate_line_id'] ?? null;
+        $estimateLine = null;
+        $estimateLineId = $item['estimate_line_id'] ?? null;
 
-		if ($workType === 'estimate') {
-			if (!is_numeric($estimateLineId) || !isset($lineMap[(int) $estimateLineId])) {
-				throw new RuntimeException('Invalid estimate_line_id.');
-			}
+        if ('estimate' === $workType) {
+            if (!is_numeric($estimateLineId) || !isset($lineMap[(int) $estimateLineId])) {
+                throw new \RuntimeException('Invalid estimate_line_id.');
+            }
 
-			$estimateLine = $lineMap[(int) $estimateLineId];
-		} elseif ($estimateLineId !== null) {
-			throw new RuntimeException(
-				'Only estimate proposals may reference an estimate line.'
-			);
-		}
+            $estimateLine = $lineMap[(int) $estimateLineId];
+        } elseif (null !== $estimateLineId) {
+            throw new \RuntimeException('Only estimate proposals may reference an estimate line.');
+        }
 
-		$quantity = $item['proposed_qty'] ?? '0';
+        $quantity = $item['proposed_qty'] ?? '0';
 
-		if (!is_numeric($quantity) || (float) $quantity < 0) {
-			throw new RuntimeException('Invalid proposed quantity.');
-		}
+        if (!is_numeric($quantity) || (float) $quantity < 0) {
+            throw new \RuntimeException('Invalid proposed quantity.');
+        }
 
-		$primaryMessage = $messageMap[$sourceIds[0]];
+        $primaryMessage = $messageMap[$sourceIds[0]];
 
-		return new WorkProposal()
-			->setChatMessage($primaryMessage)
-			->setExtractionRun($run)
-			->setEstimateLine($estimateLine)
-			->setWorkType($workType)
-			->setStatus($status)
-			->setProposedQty(number_format((float) $quantity, 3, '.', ''))
-			->setRawText($item['raw_text'] ?? null)
-			->setQuestion($item['question'] ?? null)
-			->setSourceMessageIds($sourceIds)
-			->setCreatedAt(new DateTimeImmutable());
-	}
+        return new WorkProposal()
+            ->setChatMessage($primaryMessage)
+            ->setExtractionRun($run)
+            ->setEstimateLine($estimateLine)
+            ->setWorkType($workType)
+            ->setStatus($status)
+            ->setProposedQty(number_format((float) $quantity, 3, '.', ''))
+            ->setRawText($item['raw_text'] ?? null)
+            ->setQuestion($item['question'] ?? null)
+            ->setSourceMessageIds($sourceIds)
+            ->setCreatedAt(new \DateTimeImmutable());
+    }
 }

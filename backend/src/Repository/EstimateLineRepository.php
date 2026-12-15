@@ -11,22 +11,22 @@ use Doctrine\Persistence\ManagerRegistry;
  */
 class EstimateLineRepository extends ServiceEntityRepository
 {
-	public function __construct(ManagerRegistry $registry)
-	{
-		parent::__construct($registry, EstimateLine::class);
-	}
+    public function __construct(ManagerRegistry $registry)
+    {
+        parent::__construct($registry, EstimateLine::class);
+    }
 
-	/**
-	 * @return EstimateLine[]
-	 */
-	public function findForEstimate(int $estimateId): array
-	{
-		return $this->createQueryBuilder('line')
-			->andWhere('IDENTITY(line.estimate) = :estimateId')
-			->setParameter('estimateId', $estimateId)
-			->orderBy('line.position', 'ASC')
-			->addOrderBy('line.id', 'ASC')
-			->getQuery()
-			->getResult();
-	}
+    /**
+     * @return EstimateLine[]
+     */
+    public function findForEstimate(int $estimateId): array
+    {
+        return $this->createQueryBuilder('line')
+            ->andWhere('IDENTITY(line.estimate) = :estimateId')
+            ->setParameter('estimateId', $estimateId)
+            ->orderBy('line.position', 'ASC')
+            ->addOrderBy('line.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
 }

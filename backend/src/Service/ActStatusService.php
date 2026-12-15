@@ -3,84 +3,76 @@
 namespace App\Service;
 
 use App\Entity\Act;
-use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
-use InvalidArgumentException;
 
 readonly class ActStatusService
 {
-	public function __construct(
-		private EntityManagerInterface $entityManager,
-	) {
-	}
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+    ) {
+    }
 
-	public function send(int $actId): Act
-	{
-		$act = $this->getAct($actId);
+    public function send(int $actId): Act
+    {
+        $act = $this->getAct($actId);
 
-		if ($act->getStatus() !== 'draft') {
-			throw new InvalidArgumentException(
-				'Only draft acts can be sent.'
-			);
-		}
+        if ('draft' !== $act->getStatus()) {
+            throw new \InvalidArgumentException('Only draft acts can be sent.');
+        }
 
-		$act
-			->setStatus('sent')
-			->setSentAt(new DateTimeImmutable());
+        $act
+            ->setStatus('sent')
+            ->setSentAt(new \DateTimeImmutable());
 
-		$this->entityManager->flush();
+        $this->entityManager->flush();
 
-		return $act;
-	}
+        return $act;
+    }
 
-	public function approve(int $actId): Act
-	{
-		$act = $this->getAct($actId);
+    public function approve(int $actId): Act
+    {
+        $act = $this->getAct($actId);
 
-		if ($act->getStatus() !== 'sent') {
-			throw new InvalidArgumentException(
-				'Only sent acts can be approved.'
-			);
-		}
+        if ('sent' !== $act->getStatus()) {
+            throw new \InvalidArgumentException('Only sent acts can be approved.');
+        }
 
-		$act
-			->setStatus('approved')
-			->setApprovedAt(new DateTimeImmutable());
+        $act
+            ->setStatus('approved')
+            ->setApprovedAt(new \DateTimeImmutable());
 
-		$this->entityManager->flush();
+        $this->entityManager->flush();
 
-		return $act;
-	}
+        return $act;
+    }
 
-	public function cancel(int $actId): Act
-	{
-		$act = $this->getAct($actId);
+    public function cancel(int $actId): Act
+    {
+        $act = $this->getAct($actId);
 
-		if (!in_array($act->getStatus(), ['draft', 'sent'], true)) {
-			throw new InvalidArgumentException(
-				'Only draft or sent acts can be cancelled.'
-			);
-		}
+        if (!in_array($act->getStatus(), ['draft', 'sent'], true)) {
+            throw new \InvalidArgumentException('Only draft or sent acts can be cancelled.');
+        }
 
-		$act
-			->setStatus('cancelled')
-			->setCancelledAt(new DateTimeImmutable());
+        $act
+            ->setStatus('cancelled')
+            ->setCancelledAt(new \DateTimeImmutable());
 
-		$this->entityManager->flush();
+        $this->entityManager->flush();
 
-		return $act;
-	}
+        return $act;
+    }
 
-	private function getAct(int $actId): Act
-	{
-		$act = $this->entityManager
-			->getRepository(Act::class)
-			->find($actId);
+    private function getAct(int $actId): Act
+    {
+        $act = $this->entityManager
+            ->getRepository(Act::class)
+            ->find($actId);
 
-		if (!$act) {
-			throw new InvalidArgumentException('Act not found.');
-		}
+        if (!$act) {
+            throw new \InvalidArgumentException('Act not found.');
+        }
 
-		return $act;
-	}
+        return $act;
+    }
 }

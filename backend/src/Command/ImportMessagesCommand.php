@@ -4,87 +4,82 @@ namespace App\Command;
 
 use App\Repository\EstimateRepository;
 use App\Service\MessageImportService;
-use InvalidArgumentException;
-use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\HttpKernel\KernelInterface;
-use Throwable;
 
 #[AsCommand(
-	name: 'app:import-messages',
-	description: 'Import team messages from JSON'
+    name: 'app:import-messages',
+    description: 'Import team messages from JSON'
 )]
 class ImportMessagesCommand extends Command
 {
-	public function __construct(
-		private readonly MessageImportService $importService,
-		private readonly EstimateRepository $estimateRepository,
-		private readonly KernelInterface $kernel,
-	) {
-		parent::__construct();
-	}
+    public function __construct(
+        private readonly MessageImportService $importService,
+        private readonly EstimateRepository $estimateRepository,
+        private readonly KernelInterface $kernel,
+    ) {
+        parent::__construct();
+    }
 
-	protected function execute(
-		InputInterface $input,
-		OutputInterface $output
-	): int {
-		$io = new SymfonyStyle($input, $output);
+    protected function execute(
+        InputInterface $input,
+        OutputInterface $output,
+    ): int {
+        $io = new SymfonyStyle($input, $output);
 
-		$filePath = dirname($this->kernel->getProjectDir())
-			. '/dani/povidomlennya.json';
+        $filePath = dirname($this->kernel->getProjectDir())
+            .'/dani/povidomlennya.json';
 
-		if (!is_file($filePath)) {
-			$io->error(sprintf('File not found: %s', $filePath));
-			return Command::FAILURE;
-		}
+        if (!is_file($filePath)) {
+            $io->error(sprintf('File not found: %s', $filePath));
 
-		try {
-			$json = file_get_contents($filePath);
+            return Command::FAILURE;
+        }
 
-			if ($json === false) {
-				throw new RuntimeException('Unable to read JSON file.');
-			}
+        try {
+            $json = file_get_contents($filePath);
 
-			$messages = json_decode(
-				$json,
-				true,
-				512,
-				JSON_THROW_ON_ERROR
-			);
+            if (false === $json) {
+                throw new \RuntimeException('Unable to read JSON file.');
+            }
 
-			if (!is_array($messages) || !array_is_list($messages)) {
-				throw new InvalidArgumentException(
-					'Invalid messages JSON structure.'
-				);
-			}
+            $messages = json_decode(
+                $json,
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
 
-			$estimate = $this->estimateRepository->find(1);
+            if (!is_array($messages) || !array_is_list($messages)) {
+                throw new \InvalidArgumentException('Invalid messages JSON structure.');
+            }
 
-			if ($estimate === null) {
-				throw new RuntimeException(
-					'Estimate with ID 1 was not found.'
-				);
-			}
+            $estimate = $this->estimateRepository->find(1);
 
-			$result = $this->importService->import(
-				$estimate,
-				$messages
-			);
-		} catch (Throwable $exception) {
-			$io->error('Import failed: ' . $exception->getMessage());
-			return Command::FAILURE;
-		}
+            if (null === $estimate) {
+                throw new \RuntimeException('Estimate with ID 1 was not found.');
+            }
 
-		$io->success([
-			sprintf('Imported messages: %d', $result['imported']),
-			sprintf('Skipped messages: %d', $result['skipped']),
-			sprintf('Total messages in source: %d', $result['total']),
-		]);
+            $result = $this->importService->import(
+                $estimate,
+                $messages
+            );
+        } catch (\Throwable $exception) {
+            $io->error('Import failed: '.$exception->getMessage());
 
-		return Command::SUCCESS;
-	}
+            return Command::FAILURE;
+        }
+
+        $io->success([
+            sprintf('Imported messages: %d', $result['imported']),
+            sprintf('Skipped messages: %d', $result['skipped']),
+            sprintf('Total messages in source: %d', $result['total']),
+        ]);
+
+        return Command::SUCCESS;
+    }
 }
