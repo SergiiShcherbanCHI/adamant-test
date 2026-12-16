@@ -1,4 +1,6 @@
 {
+    "name": "adamant/worklog",
+    "description": "Construction work estimation and act management MVP",
     "type": "project",
     "license": "proprietary",
     "minimum-stability": "stable",
@@ -56,6 +58,7 @@
         "symfony/polyfill-php82": "*"
     },
     "scripts": {
+        "test": "sh -c 'APP_ENV=test php bin/phpunit'",
         "auto-scripts": {
             "cache:clear": "symfony-cmd",
             "assets:install %PUBLIC_DIR%": "symfony-cmd"

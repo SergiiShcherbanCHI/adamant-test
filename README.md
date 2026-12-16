@@ -207,7 +207,7 @@ docker compose exec php php bin/console doctrine:migrations:migrate --env=test -
 ### 4. Run PHPUnit
 
 ```bash
-docker compose exec -e APP_ENV=test php php bin/phpunit
+docker compose exec php composer test
 ```
 
 Run a specific test class:
