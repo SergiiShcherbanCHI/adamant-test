@@ -6,14 +6,10 @@ use App\Repository\ActAdditionalWorkRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ActAdditionalWorkRepository::class)]
-#[ORM\Table(
-    name: 'act_additional_works',
-    uniqueConstraints: [
-        new ORM\UniqueConstraint(
-            name: 'uniq_act_additional_work_confirmation',
-            columns: ['act_id', 'work_confirmation_id']
-        ),
-    ]
+#[ORM\Table(name: 'act_additional_works')]
+#[ORM\UniqueConstraint(
+    name: 'uniq_act_additional_work_confirmation',
+    columns: ['act_id', 'work_confirmation_id']
 )]
 class ActAdditionalWork
 {
